@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iron Forge Gym</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Outfit:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        display: ['Bebas Neue', 'sans-serif'],
+        body: ['Outfit', 'sans-serif']
+      }
+    }
+  }
+}
+</script>
+  <style>
+/* Loader */
+.forge-loader {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  background: #0a0a0a;
+  transition: opacity 0.6s, visibility 0.6s;
+}
+.forge-loader.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+.loader-ring {
+  width: 80px; height: 80px; position: relative;
+}
+.loader-ring div {
+  position: absolute; width: 64px; height: 64px;
+  border: 6px solid transparent; border-top-color: #f97316;
+  border-radius: 50%;
+  animation: loaderSpin 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+.loader-ring div:nth-child(1) { animation-delay: -0.45s; border-top-color: #f97316; }
+.loader-ring div:nth-child(2) { animation-delay: -0.3s; border-top-color: #ea580c; }
+.loader-ring div:nth-child(3) { animation-delay: -0.15s; border-top-color: #c2410c; }
+@keyframes loaderSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+.loader-text {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px; color: #f97316; letter-spacing: 6px;
+  margin-top: 24px;
+  animation: loaderPulse 1.5s ease-in-out infinite;
+}
+@keyframes loaderPulse { 0%,100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+/* Scroll animations */
+.reveal { opacity: 0; transform: translateY(40px); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal.active { opacity: 1; transform: translateY(0); }
+.reveal-left { opacity: 0; transform: translateX(-60px); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal-left.active { opacity: 1; transform: translateX(0); }
+.reveal-right { opacity: 0; transform: translateX(60px); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal-right.active { opacity: 1; transform: translateX(0); }
+.reveal-scale { opacity: 0; transform: scale(0.8); transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal-scale.active { opacity: 1; transform: scale(1); }
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a0a0a; }
+::-webkit-scrollbar-thumb { background: #f97316; border-radius: 3px; }
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, #00ff88, #00ccff, #7c3aed, #00ff88);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-size: 200% 200%;
+  animation: gradShift 4s ease infinite;
+}
+@keyframes gradShift { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+
+/* Glowing border */
+.glow-border {
+  border: 1px solid rgba(249,115,22,0.3);
+  box-shadow: 0 0 15px rgba(249,115,22,0.1), inset 0 0 15px rgba(249,115,22,0.05);
+  transition: all 0.4s;
+}
+.glow-border:hover {
+  border-color: rgba(249,115,22,0.6);
+  box-shadow: 0 0 30px rgba(249,115,22,0.2), inset 0 0 30px rgba(249,115,22,0.1);
+}
+
+/* Floating particles */
+.particle {
+  position: absolute; width: 4px; height: 4px; background: #f97316;
+  border-radius: 50%; opacity: 0;
+  animation: floatUp 6s ease-in-out infinite;
+}
+@keyframes floatUp {
+  0% { opacity: 0; transform: translateY(0) scale(0); }
+  20% { opacity: 0.6; }
+  100% { opacity: 0; transform: translateY(-300px) scale(1); }
+}
+
+/* Modal overlay */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,0.8); backdrop-filter: blur(8px);
+  display: none; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.3s;
+}
+.modal-overlay.show { display: flex; opacity: 1; }
+.modal-content {
+  background: #141414; border: 1px solid rgba(249,115,22,0.3);
+  border-radius: 16px; padding: 32px; max-width: 440px; width: 90%;
+  transform: scale(0.9) translateY(20px);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modal-overlay.show .modal-content { transform: scale(1) translateY(0); }
+
+/* Chat widget */
+.chat-widget {
+  position: fixed; bottom: 20px; right: 20px; z-index: 900;
+}
+.chat-bubble {
+  width: 56px; height: 56px; border-radius: 50%;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 4px 20px rgba(249,115,22,0.4);
+  transition: all 0.3s; animation: chatPulse 3s ease-in-out infinite;
+}
+.chat-bubble:hover { transform: scale(1.1); }
+@keyframes chatPulse {
+  0%,100% { box-shadow: 0 4px 20px rgba(249,115,22,0.4); }
+  50% { box-shadow: 0 4px 40px rgba(249,115,22,0.7); }
+}
+.chat-panel {
+  position: absolute; bottom: 70px; right: 0;
+  width: 340px; max-height: 460px; background: #141414;
+  border: 1px solid rgba(249,115,22,0.3); border-radius: 16px;
+  display: none; flex-direction: column; overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  animation: chatSlideUp 0.3s ease;
+}
+.chat-panel.open { display: flex; }
+@keyframes chatSlideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Notification toast */
+.toast-container {
+  position: fixed; top: 20px; right: 20px; z-index: 2000;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  padding: 12px 20px; border-radius: 10px; color: #fff;
+  font-family: 'Outfit', sans-serif; font-size: 14px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  animation: toastIn 0.4s ease, toastOut 0.4s ease 2.6s forwards;
+  max-width: 320px;
+}
+.toast.success { background: linear-gradient(135deg, #059669, #047857); }
+.toast.error { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+.toast.info { background: linear-gradient(135deg, #f97316, #ea580c); }
+@keyframes toastIn { from { opacity: 0; transform: translateX(100px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(100px); } }
+
+/* Nav */
+.nav-glass {
+  background: rgba(10,10,10,0.85); backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(249,115,22,0.1);
+}
+
+/* Buttons */
+.btn-fire {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: white; font-weight: 600; border-radius: 12px;
+  padding: 12px 28px; transition: all 0.3s;
+  box-shadow: 0 4px 15px rgba(249,115,22,0.3);
+}
+.btn-fire:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(249,115,22,0.5); }
+.btn-fire:active { transform: translateY(0); }
+.btn-outline {
+  border: 2px solid #f97316; color: #f97316;
+  font-weight: 600; border-radius: 12px; padding: 12px 28px;
+  transition: all 0.3s; background: transparent;
+}
+.btn-outline:hover { background: #f97316; color: white; }
+
+/* Form inputs */
+.input-dark {
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px; padding: 12px 16px; color: white;
+  font-family: 'Outfit', sans-serif; transition: all 0.3s; width: 100%;
+}
+.input-dark:focus { outline: none; border-color: #f97316; box-shadow: 0 0 10px rgba(249,115,22,0.2); }
+.input-dark::placeholder { color: rgba(255,255,255,0.3); }
+
+/* Confirm dialog */
+.confirm-inline {
+  display: flex; gap: 8px; align-items: center;
+  animation: fadeInQuick 0.2s ease;
+}
+@keyframes fadeInQuick { from { opacity: 0; } to { opacity: 1; } }
+
+/* Hamburger */
+.hamburger span {
+  display: block; width: 24px; height: 2px; background: white;
+  transition: all 0.3s; margin: 5px 0;
+}
+.hamburger.active span:nth-child(1) { transform: rotate(45deg) translate(5px, 5px); }
+.hamburger.active span:nth-child(2) { opacity: 0; }
+.hamburger.active span:nth-child(3) { transform: rotate(-45deg) translate(5px, -5px); }
+
+/* Mobile menu */
+.mobile-menu {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(10,10,10,0.95); backdrop-filter: blur(20px);
+  z-index: 800; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 24px;
+}
+.mobile-menu.open { display: flex; }
+.mobile-menu a {
+  font-family: 'Bebas Neue', sans-serif; font-size: 32px;
+  color: white; letter-spacing: 4px; transition: color 0.3s;
+}
+.mobile-menu a:hover { color: #f97316; }
+
+/* Counter animation */
+.counter { font-family: 'Bebas Neue', sans-serif; font-size: 48px; color: #f97316; }
+
+/* Card hover lift */
+.card-lift { transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.card-lift:hover { transform: translateY(-8px); }
+
+/* Tabs */
+.tab-btn { transition: all 0.3s; }
+.tab-btn.active { background: #f97316; color: white; }
+
+/* Loading spinner small */
+.spinner-sm {
+  width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white; border-radius: 50%;
+  animation: loaderSpin 0.6s linear infinite; display: inline-block;
+}
+
+html, body { height: 100%; margin: 0; }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full bg-[#0a0a0a] text-white font-body overflow-auto">
+  <!-- LOADER -->
+  <div class="forge-loader" id="pageLoader">
+   <div class="flex flex-col items-center">
+    <div class="loader-ring">
+     <div></div>
+     <div></div>
+     <div></div>
+    </div>
+    <div class="loader-text">
+     IRON FORGE
+    </div>
+   </div>
+  </div><!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div><!-- NAVIGATION -->
+  <nav class="nav-glass fixed top-0 left-0 w-full z-50 px-4 md:px-8" id="mainNav">
+   <div class="max-w-7xl mx-auto flex items-center justify-between h-16">
+    <a href="#home" class="flex items-center gap-2">
+     <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center">
+      <svg width="24" height="24" viewbox="0 0 24 24" fill="none"><path d="M4 12h16M7 8v8M17 8v8M2 10v4M22 10v4" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+      </svg>
+     </div><span class="font-display text-2xl tracking-wider" id="navBrand">IRON FORGE</span> </a>
+    <div class="hidden md:flex items-center gap-8">
+     <a href="#home" class="text-sm tracking-wide hover:text-orange-500 transition-colors">HOME</a> <a href="#about" class="text-sm tracking-wide hover:text-orange-500 transition-colors">ABOUT</a> <a href="#programs" class="text-sm tracking-wide hover:text-orange-500 transition-colors">PROGRAMS</a> <a href="#trainers" class="text-sm tracking-wide hover:text-orange-500 transition-colors">TRAINERS</a> <a href="#pricing" class="text-sm tracking-wide hover:text-orange-500 transition-colors">PRICING</a> <a href="#contact" class="text-sm tracking-wide hover:text-orange-500 transition-colors">CONTACT</a> <button class="btn-outline text-sm py-2 px-5" onclick="openModal('loginModal')">LOGIN</button> <button class="btn-fire text-sm py-2 px-5" onclick="openModal('registerModal')">JOIN NOW</button>
+    </div><button class="hamburger md:hidden" id="hamburgerBtn" aria-label="Menu"> <span></span><span></span><span></span> </button>
+   </div>
+  </nav><!-- MOBILE MENU -->
+  <div class="mobile-menu" id="mobileMenu">
+   <a href="#home" onclick="closeMobile()" class="text-2xl sm:text-3xl md:text-4xl">HOME</a> <a href="#about" onclick="closeMobile()" class="text-2xl sm:text-3xl md:text-4xl">ABOUT</a> <a href="#programs" onclick="closeMobile()" class="text-2xl sm:text-3xl md:text-4xl">PROGRAMS</a> <a href="#trainers" onclick="closeMobile()" class="text-2xl sm:text-3xl md:text-4xl">TRAINERS</a> <a href="#pricing" onclick="closeMobile()" class="text-2xl sm:text-3xl md:text-4xl">PRICING</a> <a href="#contact" onclick="closeMobile()" class="text-2xl sm:text-3xl md:text-4xl">CONTACT</a> <button class="btn-outline mt-6 sm:mt-8 text-sm sm:text-base px-4 sm:px-6 py-2 sm:py-3" onclick="closeMobile();openModal('loginModal')">LOGIN</button> <button class="btn-fire text-sm sm:text-base px-4 sm:px-6 py-2 sm:py-3" onclick="closeMobile();openModal('registerModal')">JOIN NOW</button>
+  </div><!-- HERO SECTION -->
+  <section id="home" class="relative min-h-[100%] flex items-center overflow-hidden pt-16 sm:pt-20 md:pt-0">
+   <div class="absolute inset-0">
+    <div class="absolute inset-0 bg-gradient-to-br from-[#0a0a0a] via-[#1a0a00] to-[#0a0a0a]"></div>
+    <div class="absolute top-1/4 -right-32 w-64 h-64 sm:w-80 sm:h-80 md:w-96 md:h-96 bg-orange-500/10 rounded-full blur-[80px] sm:blur-[100px] md:blur-[120px]"></div>
+    <div class="absolute bottom-1/4 -left-32 w-56 h-56 sm:w-72 sm:h-72 md:w-80 md:h-80 bg-red-600/10 rounded-full blur-[80px] sm:blur-[100px] md:blur-[120px]"></div><!-- Particles -->
+    <div class="particle" style="left:10%;bottom:20%;animation-delay:0s"></div>
+    <div class="particle" style="left:30%;bottom:10%;animation-delay:1s"></div>
+    <div class="particle" style="left:50%;bottom:15%;animation-delay:2s"></div>
+    <div class="particle" style="left:70%;bottom:25%;animation-delay:3s"></div>
+    <div class="particle" style="left:85%;bottom:5%;animation-delay:4s"></div>
+   </div>
+   <div class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 md:px-8 py-16 sm:py-24 md:py-32 w-full">
+    <div class="max-w-3xl">
+     <p class="text-orange-500 font-semibold tracking-[4px] sm:tracking-[5px] md:tracking-[6px] text-xs sm:text-sm mb-3 sm:mb-4 reveal">WELCOME TO</p>
+     <h1 class="font-display text-4xl sm:text-5xl md:text-7xl lg:text-8xl xl:text-9xl leading-tight sm:leading-none mb-4 sm:mb-6 reveal" id="heroTitle">IRON<br><span class="gradient-text">FORGE</span> GYM</h1>
+     <p class="text-base sm:text-lg md:text-xl text-gray-400 max-w-xl mb-6 sm:mb-8 reveal" id="heroTagline">Where steel meets will. Transform your body, ignite your spirit, and forge your legacy.</p>
+     <div class="flex flex-wrap gap-3 sm:gap-4 reveal">
+      <button class="btn-fire text-sm sm:text-base md:text-lg px-4 sm:px-6 md:px-8 py-2 sm:py-3" onclick="openModal('registerModal')" id="heroCta">JOIN THE FORGE</button> <a href="#programs" class="btn-outline text-sm sm:text-base md:text-lg px-4 sm:px-6 md:px-8 py-2 sm:py-3">EXPLORE PROGRAMS</a>
+     </div>
+    </div><!-- Stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mt-12 sm:mt-16 reveal">
+     <div class="text-center">
+      <div class="counter text-3xl sm:text-4xl md:text-5xl" data-target="15">
+       0
+      </div>
+      <p class="text-gray-500 text-xs sm:text-sm mt-1">Years Experience</p>
+     </div>
+     <div class="text-center">
+      <div class="counter text-3xl sm:text-4xl md:text-5xl" data-target="5000">
+       0
+      </div>
+      <p class="text-gray-500 text-xs sm:text-sm mt-1">Active Members</p>
+     </div>
+     <div class="text-center">
+      <div class="counter text-3xl sm:text-4xl md:text-5xl" data-target="50">
+       0
+      </div>
+      <p class="text-gray-500 text-xs sm:text-sm mt-1">Expert Trainers</p>
+     </div>
+     <div class="text-center">
+      <div class="counter text-3xl sm:text-4xl md:text-5xl" data-target="200">
+       0
+      </div>
+      <p class="text-gray-500 text-xs sm:text-sm mt-1">Programs</p>
+     </div>
+    </div>
+   </div>
+  </section><!-- ABOUT SECTION -->
+  <section id="about" class="py-12 sm:py-16 md:py-24 relative">
+   <div class="max-w-7xl mx-auto px-3 sm:px-6 md:px-8">
+    <div class="grid md:grid-cols-2 gap-8 md:gap-16 items-center">
+     <div class="reveal-left">
+      <div class="relative">
+       <div class="w-full aspect-[4/3] rounded-lg sm:rounded-xl md:rounded-2xl overflow-hidden glow-border">
+        <div class="w-full h-full bg-gradient-to-br from-orange-900/40 to-red-900/40 flex items-center justify-center">
+         <svg width="80" height="80" viewbox="0 0 24 24" fill="none" opacity="0.6" class="sm:w-[100px] sm:h-[100px] md:w-[120px] md:h-[120px]"><path d="M4 12h16M7 8v8M17 8v8M2 10v4M22 10v4" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" />
+         </svg>
+        </div>
+       </div>
+       <div class="absolute -bottom-4 sm:-bottom-6 -right-4 sm:-right-6 bg-[#141414] glow-border rounded-lg sm:rounded-xl p-3 sm:p-4">
+        <div class="font-display text-2xl sm:text-3xl text-orange-500">
+         15+
+        </div>
+        <div class="text-xs sm:text-sm text-gray-400">
+         Years of<br>
+          Excellence
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="reveal-right">
+      <p class="text-orange-500 font-semibold tracking-[3px] sm:tracking-[4px] text-xs sm:text-sm mb-2 sm:mb-3">ABOUT US</p>
+      <h2 class="font-display text-3xl sm:text-4xl md:text-5xl mb-4 sm:mb-6" id="aboutHeading">WE ARE <span class="gradient-text">IRON FORGE</span></h2>
+      <p class="text-gray-400 leading-relaxed text-sm sm:text-base mb-4 sm:mb-6" id="aboutText">Born from pure passion for fitness, Iron Forge isn't just a gym — it's a community of warriors. Our state-of-the-art facility combines cutting-edge equipment with battle-tested training methods.</p>
+      <div class="grid grid-cols-2 gap-3 sm:gap-4 mb-6 sm:mb-8">
+       <div class="flex items-center gap-2 sm:gap-3">
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="dumbbell" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500"></i>
+        </div><span class="text-xs sm:text-sm text-gray-300">Premium Equipment</span>
+       </div>
+       <div class="flex items-center gap-2 sm:gap-3">
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="users" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500"></i>
+        </div><span class="text-xs sm:text-sm text-gray-300">Expert Coaches</span>
+       </div>
+       <div class="flex items-center gap-2 sm:gap-3">
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="heart" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500"></i>
+        </div><span class="text-xs sm:text-sm text-gray-300">Nutrition Plans</span>
+       </div>
+       <div class="flex items-center gap-2 sm:gap-3">
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="clock" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500"></i>
+        </div><span class="text-xs sm:text-sm text-gray-300">24/7 Access</span>
+       </div>
+      </div><a href="#programs" class="btn-fire inline-block text-sm sm:text-base px-4 sm:px-6 py-2 sm:py-3">DISCOVER MORE</a>
+     </div>
+    </div>
+   </div>
+  </section><!-- PROGRAMS SECTION -->
+  <section id="programs" class="py-12 sm:py-16 md:py-24 relative bg-[#0d0d0d]">
+   <div class="max-w-7xl mx-auto px-3 sm:px-6 md:px-8">
+    <div class="text-center mb-12 sm:mb-16 reveal">
+     <p class="text-orange-500 font-semibold tracking-[3px] sm:tracking-[4px] text-xs sm:text-sm mb-2 sm:mb-3">OUR PROGRAMS</p>
+     <h2 class="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl">FORGE YOUR <span class="gradient-text">PATH</span></h2>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale" style="animation-delay:0.1s">
+      <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg sm:rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-4 sm:mb-6">
+       <i data-lucide="flame" class="w-5 h-5 sm:w-7 sm:h-7 text-white"></i>
+      </div>
+      <h3 class="font-display text-lg sm:text-2xl mb-2 sm:mb-3">STRENGTH TRAINING</h3>
+      <p class="text-gray-400 text-xs sm:text-sm leading-relaxed mb-3 sm:mb-4">Build raw power with our comprehensive strength programs. From powerlifting to Olympic lifts.</p>
+      <div class="flex items-center gap-2 text-orange-500 text-xs sm:text-sm font-semibold cursor-pointer hover:gap-3 transition-all">
+       Learn More <i data-lucide="arrow-right" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale" style="animation-delay:0.2s">
+      <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg sm:rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-4 sm:mb-6">
+       <i data-lucide="zap" class="w-5 h-5 sm:w-7 sm:h-7 text-white"></i>
+      </div>
+      <h3 class="font-display text-lg sm:text-2xl mb-2 sm:mb-3">HIIT CIRCUITS</h3>
+      <p class="text-gray-400 text-xs sm:text-sm leading-relaxed mb-3 sm:mb-4">Torch fat and boost endurance with high-intensity interval training that pushes your limits.</p>
+      <div class="flex items-center gap-2 text-orange-500 text-xs sm:text-sm font-semibold cursor-pointer hover:gap-3 transition-all">
+       Learn More <i data-lucide="arrow-right" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale" style="animation-delay:0.3s">
+      <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg sm:rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-4 sm:mb-6">
+       <i data-lucide="trophy" class="w-5 h-5 sm:w-7 sm:h-7 text-white"></i>
+      </div>
+      <h3 class="font-display text-lg sm:text-2xl mb-2 sm:mb-3">PERSONAL COACHING</h3>
+      <p class="text-gray-400 text-xs sm:text-sm leading-relaxed mb-3 sm:mb-4">One-on-one sessions with certified trainers who craft personalized programs for your goals.</p>
+      <div class="flex items-center gap-2 text-orange-500 text-xs sm:text-sm font-semibold cursor-pointer hover:gap-3 transition-all">
+       Learn More <i data-lucide="arrow-right" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale" style="animation-delay:0.4s">
+      <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg sm:rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-4 sm:mb-6">
+       <i data-lucide="wind" class="w-5 h-5 sm:w-7 sm:h-7 text-white"></i>
+      </div>
+      <h3 class="font-display text-lg sm:text-2xl mb-2 sm:mb-3">YOGA &amp; FLEXIBILITY</h3>
+      <p class="text-gray-400 text-xs sm:text-sm leading-relaxed mb-3 sm:mb-4">Balance strength with flexibility. Recover faster, prevent injury, find inner calm.</p>
+      <div class="flex items-center gap-2 text-orange-500 text-xs sm:text-sm font-semibold cursor-pointer hover:gap-3 transition-all">
+       Learn More <i data-lucide="arrow-right" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale" style="animation-delay:0.5s">
+      <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg sm:rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-4 sm:mb-6">
+       <i data-lucide="sword" class="w-5 h-5 sm:w-7 sm:h-7 text-white"></i>
+      </div>
+      <h3 class="font-display text-lg sm:text-2xl mb-2 sm:mb-3">MARTIAL ARTS</h3>
+      <p class="text-gray-400 text-xs sm:text-sm leading-relaxed mb-3 sm:mb-4">Learn discipline, self-defense, and combat skills from experienced martial arts instructors.</p>
+      <div class="flex items-center gap-2 text-orange-500 text-xs sm:text-sm font-semibold cursor-pointer hover:gap-3 transition-all">
+       Learn More <i data-lucide="arrow-right" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale" style="animation-delay:0.6s">
+      <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-lg sm:rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mb-4 sm:mb-6">
+       <i data-lucide="bike" class="w-5 h-5 sm:w-7 sm:h-7 text-white"></i>
+      </div>
+      <h3 class="font-display text-lg sm:text-2xl mb-2 sm:mb-3">SPIN CLASSES</h3>
+      <p class="text-gray-400 text-xs sm:text-sm leading-relaxed mb-3 sm:mb-4">High-energy indoor cycling sessions that burn calories and build cardiovascular endurance.</p>
+      <div class="flex items-center gap-2 text-orange-500 text-xs sm:text-sm font-semibold cursor-pointer hover:gap-3 transition-all">
+       Learn More <i data-lucide="arrow-right" class="w-3 h-3 sm:w-4 sm:h-4"></i>
+      </div>
+     </div>
+    </div>
+   </div>
+  </section><!-- TRAINERS SECTION -->
+  <section id="trainers" class="py-12 sm:py-16 md:py-24 relative">
+   <div class="max-w-7xl mx-auto px-3 sm:px-6 md:px-8">
+    <div class="text-center mb-12 sm:mb-16 reveal">
+     <p class="text-orange-500 font-semibold tracking-[3px] sm:tracking-[4px] text-xs sm:text-sm mb-2 sm:mb-3">MEET THE TEAM</p>
+     <h2 class="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl">OUR <span class="gradient-text">WARRIORS</span></h2>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl overflow-hidden bg-[#111] card-lift reveal-scale">
+      <div class="aspect-square bg-gradient-to-br from-orange-900/30 to-red-900/30 flex items-center justify-center">
+       <svg width="60" height="60" viewbox="0 0 24 24" fill="none" class="sm:w-20 sm:h-20"><circle cx="12" cy="8" r="4" stroke="#f97316" stroke-width="1.5" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" />
+       </svg>
+      </div>
+      <div class="p-3 sm:p-5">
+       <h3 class="font-display text-base sm:text-xl">Raj Kumar</h3>
+       <p class="text-orange-500 text-xs sm:text-sm mb-1 sm:mb-2">Strength Coach</p>
+       <p class="text-gray-500 text-xs">12+ Years · NSCA Certified</p>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl overflow-hidden bg-[#111] card-lift reveal-scale" style="animation-delay:0.1s">
+      <div class="aspect-square bg-gradient-to-br from-orange-900/30 to-red-900/30 flex items-center justify-center">
+       <svg width="60" height="60" viewbox="0 0 24 24" fill="none" class="sm:w-20 sm:h-20"><circle cx="12" cy="8" r="4" stroke="#f97316" stroke-width="1.5" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" />
+       </svg>
+      </div>
+      <div class="p-3 sm:p-5">
+       <h3 class="font-display text-base sm:text-xl">Priya Sharma</h3>
+       <p class="text-orange-500 text-xs sm:text-sm mb-1 sm:mb-2">HIIT Expert</p>
+       <p class="text-gray-500 text-xs">8+ Years · ACE Certified</p>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl overflow-hidden bg-[#111] card-lift reveal-scale" style="animation-delay:0.2s">
+      <div class="aspect-square bg-gradient-to-br from-orange-900/30 to-red-900/30 flex items-center justify-center">
+       <svg width="60" height="60" viewbox="0 0 24 24" fill="none" class="sm:w-20 sm:h-20"><circle cx="12" cy="8" r="4" stroke="#f97316" stroke-width="1.5" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" />
+       </svg>
+      </div>
+      <div class="p-3 sm:p-5">
+       <h3 class="font-display text-base sm:text-xl">Vikram Patel</h3>
+       <p class="text-orange-500 text-xs sm:text-sm mb-1 sm:mb-2">Yoga Master</p>
+       <p class="text-gray-500 text-xs">10+ Years · RYT 500</p>
+      </div>
+     </div>
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl overflow-hidden bg-[#111] card-lift reveal-scale" style="animation-delay:0.3s">
+      <div class="aspect-square bg-gradient-to-br from-orange-900/30 to-red-900/30 flex items-center justify-center">
+       <svg width="60" height="60" viewbox="0 0 24 24" fill="none" class="sm:w-20 sm:h-20"><circle cx="12" cy="8" r="4" stroke="#f97316" stroke-width="1.5" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" stroke="#f97316" stroke-width="1.5" stroke-linecap="round" />
+       </svg>
+      </div>
+      <div class="p-3 sm:p-5">
+       <h3 class="font-display text-base sm:text-xl">Anjali Khan</h3>
+       <p class="text-orange-500 text-xs sm:text-sm mb-1 sm:mb-2">Boxing Coach</p>
+       <p class="text-gray-500 text-xs">6+ Years · ISSA Certified</p>
+      </div>
+     </div>
+    </div>
+   </div>
+  </section><!-- PRICING SECTION -->
+  <section id="pricing" class="py-12 sm:py-16 md:py-24 relative bg-[#0d0d0d]">
+   <div class="max-w-7xl mx-auto px-3 sm:px-6 md:px-8">
+    <div class="text-center mb-12 sm:mb-16 reveal">
+     <p class="text-orange-500 font-semibold tracking-[3px] sm:tracking-[4px] text-xs sm:text-sm mb-2 sm:mb-3">MEMBERSHIP PLANS</p>
+     <h2 class="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl">CHOOSE YOUR <span class="gradient-text">FORGE</span></h2>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 max-w-5xl mx-auto">
+     <!-- Basic -->
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale">
+      <h3 class="font-display text-lg sm:text-2xl mb-1 sm:mb-2">BRONZE</h3>
+      <p class="text-gray-500 text-xs sm:text-sm mb-4 sm:mb-6">Perfect for beginners</p>
+      <div class="flex items-end gap-1 mb-4 sm:mb-6">
+       <span class="font-display text-3xl sm:text-4xl md:text-5xl text-orange-500">₹999</span> <span class="text-gray-500 text-xs sm:text-sm mb-1">/ month</span>
+      </div>
+      <ul class="space-y-2 sm:space-y-3 mb-6 sm:mb-8">
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Gym Floor Access</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Locker Room</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Basic Equipment</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-500"><i data-lucide="x" class="w-3 h-3 sm:w-4 sm:h-4 text-gray-600 flex-shrink-0"></i>Group Classes</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-500"><i data-lucide="x" class="w-3 h-3 sm:w-4 sm:h-4 text-gray-600 flex-shrink-0"></i>Personal Trainer</li>
+      </ul><button class="btn-outline w-full text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-3" onclick="selectPlan('Bronze - ₹999/mo')">SELECT PLAN</button>
+     </div><!-- Silver - Featured -->
+     <div class="rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-gradient-to-b from-orange-500/10 to-[#111] border-2 border-orange-500 card-lift reveal-scale relative" style="animation-delay:0.1s">
+      <div class="absolute -top-3 sm:-top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-orange-500 to-red-600 px-3 sm:px-4 py-0.5 sm:py-1 rounded-full text-xs font-bold tracking-wider">
+       MOST POPULAR
+      </div>
+      <h3 class="font-display text-lg sm:text-2xl mb-1 sm:mb-2">SILVER</h3>
+      <p class="text-gray-500 text-xs sm:text-sm mb-4 sm:mb-6">For dedicated warriors</p>
+      <div class="flex items-end gap-1 mb-4 sm:mb-6">
+       <span class="font-display text-3xl sm:text-4xl md:text-5xl text-orange-500">₹1,999</span> <span class="text-gray-500 text-xs sm:text-sm mb-1">/ month</span>
+      </div>
+      <ul class="space-y-2 sm:space-y-3 mb-6 sm:mb-8">
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Full Gym Access</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>All Group Classes</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Nutrition Guide</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Sauna &amp; Steam</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-500"><i data-lucide="x" class="w-3 h-3 sm:w-4 sm:h-4 text-gray-600 flex-shrink-0"></i>Personal Trainer</li>
+      </ul><button class="btn-fire w-full text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-3" onclick="selectPlan('Silver - ₹1,999/mo')">SELECT PLAN</button>
+     </div><!-- Gold -->
+     <div class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] card-lift reveal-scale" style="animation-delay:0.2s">
+      <h3 class="font-display text-lg sm:text-2xl mb-1 sm:mb-2">GOLD</h3>
+      <p class="text-gray-500 text-xs sm:text-sm mb-4 sm:mb-6">Ultimate forge experience</p>
+      <div class="flex items-end gap-1 mb-4 sm:mb-6">
+       <span class="font-display text-3xl sm:text-4xl md:text-5xl text-orange-500">₹3,499</span> <span class="text-gray-500 text-xs sm:text-sm mb-1">/ month</span>
+      </div>
+      <ul class="space-y-2 sm:space-y-3 mb-6 sm:mb-8">
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>24/7 VIP Access</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>All Classes &amp; Programs</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Personal Trainer</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Custom Meal Plans</li>
+       <li class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm text-gray-300"><i data-lucide="check" class="w-3 h-3 sm:w-4 sm:h-4 text-orange-500 flex-shrink-0"></i>Recovery Suite</li>
+      </ul><button class="btn-outline w-full text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-3" onclick="selectPlan('Gold - ₹3,499/mo')">SELECT PLAN</button>
+     </div>
+    </div>
+   </div>
+  </section><!-- CONTACT SECTION -->
+  <section id="contact" class="py-12 sm:py-16 md:py-24 relative">
+   <div class="max-w-7xl mx-auto px-3 sm:px-6 md:px-8">
+    <div class="grid md:grid-cols-2 gap-8 md:gap-16">
+     <div class="reveal-left">
+      <p class="text-orange-500 font-semibold tracking-[3px] sm:tracking-[4px] text-xs sm:text-sm mb-2 sm:mb-3">GET IN TOUCH</p>
+      <h2 class="font-display text-3xl sm:text-4xl md:text-5xl mb-4 sm:mb-6">CONTACT <span class="gradient-text">US</span></h2>
+      <p class="text-gray-400 text-sm mb-6 sm:mb-8">Have questions? Ready to start your journey? Send us a message and our team will get back to you within 24 hours.</p>
+      <div class="space-y-4 sm:space-y-6">
+       <div class="flex items-start gap-3 sm:gap-4">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="map-pin" class="w-4 h-4 sm:w-5 sm:h-5 text-orange-500"></i>
+        </div>
+        <div>
+         <p class="text-xs sm:text-sm text-gray-500">Address</p>
+         <p class="text-gray-300 text-sm">Plot 456, Fitness Lane, Sector 5, Bandra, Mumbai - 400050</p>
+        </div>
+       </div>
+       <div class="flex items-start gap-3 sm:gap-4">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="phone" class="w-4 h-4 sm:w-5 sm:h-5 text-orange-500"></i>
+        </div>
+        <div>
+         <p class="text-xs sm:text-sm text-gray-500">Phone</p>
+         <p class="text-gray-300 text-sm">+91-98765 43210 </p>
+        </div>
+       </div>
+       <div class="flex items-start gap-3 sm:gap-4">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="mail" class="w-4 h-4 sm:w-5 sm:h-5 text-orange-500"></i>
+        </div>
+        <div>
+         <p class="text-xs sm:text-sm text-gray-500">Email</p>
+         <p class="text-gray-300 text-sm">hello@ironforge.in · info@ironforge.in</p>
+        </div>
+       </div>
+       <div class="flex items-start gap-3 sm:gap-4">
+        <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl bg-orange-500/20 flex items-center justify-center flex-shrink-0"><i data-lucide="clock" class="w-4 h-4 sm:w-5 sm:h-5 text-orange-500"></i>
+        </div>
+        <div>
+         <p class="text-xs sm:text-sm text-gray-500">Hours</p>
+         <p class="text-gray-300 text-sm">Monday-Friday: 5AM - 10PM · Saturday-Sunday: 6AM - 9PM</p>
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="reveal-right">
+      <form id="contactForm" class="glow-border rounded-lg sm:rounded-xl md:rounded-2xl p-5 sm:p-8 bg-[#111] space-y-4 sm:space-y-5">
+       <div>
+        <label for="contactName" class="block text-xs sm:text-sm text-gray-400 mb-1 sm:mb-2">Full Name</label> <input type="text" id="contactName" class="input-dark text-sm" placeholder="John Doe" required>
+       </div>
+       <div>
+        <label for="contactEmail" class="block text-xs sm:text-sm text-gray-400 mb-1 sm:mb-2">Email</label> <input type="email" id="contactEmail" class="input-dark text-sm" placeholder="john@example.com" required>
+       </div>
+       <div>
+        <label for="contactPhone" class="block text-xs sm:text-sm text-gray-400 mb-1 sm:mb-2">Phone</label> <input type="tel" id="contactPhone" class="input-dark text-sm" placeholder="+1 555 123 4567">
+       </div>
+       <div>
+        <label for="contactMsg" class="block text-xs sm:text-sm text-gray-400 mb-1 sm:mb-2">Message</label> <textarea id="contactMsg" rows="4" class="input-dark resize-none text-sm" placeholder="How can we help?" required></textarea>
+       </div><button type="submit" class="btn-fire w-full text-xs sm:text-sm px-3 sm:px-4 py-2 sm:py-3" id="contactSubmitBtn"> <span id="contactBtnText">SEND MESSAGE</span> </button>
+      </form>
+     </div>
+    </div>
+   </div>
+  </section><!-- FOOTER -->
+  <footer class="border-t border-white/5 py-8 sm:py-12 md:py-16 bg-[#0a0a0a]">
+   <div class="max-w-7xl mx-auto px-3 sm:px-6 md:px-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 md:gap-10 mb-8 sm:mb-10">
+     <div>
+      <div class="flex items-center gap-2 mb-3 sm:mb-4">
+       <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center flex-shrink-0">
+        <svg width="16" height="16" viewbox="0 0 24 24" fill="none"><path d="M4 12h16M7 8v8M17 8v8M2 10v4M22 10v4" stroke="white" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+       </div><span class="font-display text-base sm:text-lg tracking-wider" id="footerBrand">IRON FORGE</span>
+      </div>
+      <p class="text-gray-500 text-xs sm:text-sm leading-relaxed" id="footerText">Forging champions since 2009. Where steel meets will.</p>
+     </div>
+     <div>
+      <h4 class="font-display text-sm sm:text-base mb-3 sm:mb-4 tracking-wider">QUICK LINKS</h4>
+      <ul class="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-gray-400">
+       <li><a href="#home" class="hover:text-orange-500 transition-colors">Home</a></li>
+       <li><a href="#about" class="hover:text-orange-500 transition-colors">About</a></li>
+       <li><a href="#programs" class="hover:text-orange-500 transition-colors">Programs</a></li>
+       <li><a href="#pricing" class="hover:text-orange-500 transition-colors">Pricing</a></li>
+      </ul>
+     </div>
+     <div>
+      <h4 class="font-display text-sm sm:text-base mb-3 sm:mb-4 tracking-wider">PROGRAMS</h4>
+      <ul class="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-gray-400">
+       <li>Strength Training</li>
+       <li>HIIT Circuits</li>
+       <li>Personal Coaching</li>
+       <li>Yoga &amp; Flexibility</li>
+      </ul>
+     </div>
+     <div>
+      <h4 class="font-display text-sm sm:text-base mb-3 sm:mb-4 tracking-wider">FOLLOW US</h4>
+      <div class="flex gap-2 sm:gap-3">
+       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white/5 flex items-center justify-center hover:bg-orange-500/20 transition-colors cursor-pointer"><i data-lucide="instagram" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+       </div>
+       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white/5 flex items-center justify-center hover:bg-orange-500/20 transition-colors cursor-pointer"><i data-lucide="twitter" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+       </div>
+       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white/5 flex items-center justify-center hover:bg-orange-500/20 transition-colors cursor-pointer"><i data-lucide="facebook" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+       </div>
+       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-white/5 flex items-center justify-center hover:bg-orange-500/20 transition-colors cursor-pointer"><i data-lucide="youtube" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+       </div>
+      </div>
+     </div>
+    </div>
+    <div class="border-t border-white/5 pt-6 sm:pt-8 text-center text-gray-600 text-xs sm:text-sm">
+     © 2026 Iron Forge Gym. All rights reserved.
+    </div>
+   </div>
+  </footer><!-- LOGIN MODAL -->
+  <div class="modal-overlay" id="loginModal">
+   <div class="modal-content">
+    <div class="flex justify-between items-center mb-6">
+     <h3 class="font-display text-2xl">MEMBER LOGIN</h3><button onclick="closeModal('loginModal')" class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center hover:bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <form id="loginForm" class="space-y-4">
+     <div>
+      <label for="loginEmail" class="block text-sm text-gray-400 mb-2">Email</label> <input type="email" id="loginEmail" class="input-dark" placeholder="your@email.com" required>
+     </div>
+     <div>
+      <label for="loginName" class="block text-sm text-gray-400 mb-2">Member Name</label> <input type="text" id="loginName" class="input-dark" placeholder="Your name" required>
+     </div><button type="submit" class="btn-fire w-full" id="loginBtn"><span id="loginBtnText">LOGIN</span></button>
+     <p class="text-center text-sm text-gray-500">Not a member? <a class="text-orange-500 cursor-pointer" onclick="closeModal('loginModal');openModal('registerModal')">Join Now</a></p>
+    </form>
+    <div id="loginResult" class="mt-4 hidden"></div>
+   </div>
+  </div><!-- REGISTER MODAL -->
+  <div class="modal-overlay" id="registerModal">
+   <div class="modal-content">
+    <div class="flex justify-between items-center mb-6">
+     <h3 class="font-display text-2xl">JOIN THE FORGE</h3><button onclick="closeModal('registerModal')" class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center hover:bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <form id="registerForm" class="space-y-4">
+     <div>
+      <label for="regName" class="block text-sm text-gray-400 mb-2">Full Name</label> <input type="text" id="regName" class="input-dark" placeholder="John Doe" required>
+     </div>
+     <div>
+      <label for="regEmail" class="block text-sm text-gray-400 mb-2">Email</label> <input type="email" id="regEmail" class="input-dark" placeholder="john@example.com" required>
+     </div>
+     <div>
+      <label for="regPhone" class="block text-sm text-gray-400 mb-2">Phone</label> <input type="tel" id="regPhone" class="input-dark" placeholder="+1 555 123 4567" required>
+     </div>
+     <div>
+      <label for="regPlan" class="block text-sm text-gray-400 mb-2">Select Plan</label> <select id="regPlan" class="input-dark"> <option value="Bronze - ₹999/माह">Bronze - ₹999/माह</option> <option value="Silver - ₹1,999/माह" selected>Silver - ₹1,999/माह</option> <option value="Gold - ₹3,499/माह">Gold - ₹3,499/माह</option> </select>
+     </div><button type="submit" class="btn-fire w-full" id="regBtn"><span id="regBtnText">CREATE ACCOUNT</span></button>
+     <p class="text-center text-sm text-gray-500">Already a member? <a class="text-orange-500 cursor-pointer" onclick="closeModal('registerModal');openModal('loginModal')">Login</a></p>
+    </form>
+   </div>
+  </div><!-- MEMBER DASHBOARD MODAL -->
+  <div class="modal-overlay" id="dashboardModal">
+   <div class="modal-content" style="max-width:520px">
+    <div class="flex justify-between items-center mb-6">
+     <h3 class="font-display text-2xl">🔥 WELCOME BACK</h3><button onclick="closeModal('dashboardModal')" class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center hover:bg-white/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div id="dashboardContent"></div>
+   </div>
+  </div><!-- CHAT WIDGET -->
+  <div class="chat-widget" id="chatWidget">
+   <div class="chat-panel" id="chatPanel">
+    <div class="bg-gradient-to-r from-orange-500 to-red-600 p-4 flex items-center justify-between">
+     <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+       🤖
+      </div>
+      <div>
+       <p class="font-bold text-sm">ForgeBot</p>
+       <p class="text-xs opacity-80">Online · Here to help</p>
+      </div>
+     </div><button onclick="toggleChat()" class="w-6 h-6 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-3" style="max-height:280px;min-height:200px"></div>
+    <div class="p-3 border-t border-white/10">
+     <form id="chatForm" class="flex gap-2">
+      <label for="chatInput" class="sr-only">Type a message</label> <input type="text" id="chatInput" class="input-dark flex-1 text-sm py-2" placeholder="Ask me anything..."> <button type="submit" class="w-10 h-10 rounded-lg bg-orange-500 flex items-center justify-center hover:bg-orange-600 transition-colors"><i data-lucide="send" class="w-4 h-4"></i></button>
+     </form>
+    </div>
+   </div>
+   <div class="chat-bubble" onclick="toggleChat()">
+    <i data-lucide="message-circle" class="w-6 h-6 text-white"></i>
+   </div>
+  </div>
+  <script>
+// ============ STATE ============
+let allRecords = [];
+let currentUser = null;
+let chatOpen = false;
+let recordCount = 0;
+
+// ============ DEFAULT CONFIG ============
+const defaultConfig = {
+  gym_name: 'IRON FORGE',
+  hero_tagline: 'Where steel meets will. Transform your body, ignite your spirit, and forge your legacy.',
+  about_text: "Born from pure passion for fitness, Iron Forge isn't just a gym — it's a community of warriors. Our state-of-the-art facility combines cutting-edge equipment with battle-tested training methods.",
+  cta_button_text: 'JOIN THE FORGE',
+  footer_text: 'Forging champions since 2009. Where steel meets will.',
+  background_color: '#0a0a0a',
+  surface_color: '#141414',
+  text_color: '#ffffff',
+  accent_color: '#f97316',
+  secondary_action_color: '#ea580c',
+  font_family: 'Outfit',
+  font_size: 16
+};
+
+// ============ ELEMENT SDK ============
+if (window.elementSdk) {
+  window.elementSdk.init({
+    defaultConfig,
+    onConfigChange: async (config) => {
+      const gn = config.gym_name || defaultConfig.gym_name;
+      const ht = config.hero_tagline || defaultConfig.hero_tagline;
+      const at = config.about_text || defaultConfig.about_text;
+      const ct = config.cta_button_text || defaultConfig.cta_button_text;
+      const ft = config.footer_text || defaultConfig.footer_text;
+      const bg = config.background_color || defaultConfig.background_color;
+      const sf = config.surface_color || defaultConfig.surface_color;
+      const tc = config.text_color || defaultConfig.text_color;
+      const ac = config.accent_color || defaultConfig.accent_color;
+      const sa = config.secondary_action_color || defaultConfig.secondary_action_color;
+      const ff = config.font_family || defaultConfig.font_family;
+      const fs = config.font_size || defaultConfig.font_size;
+
+      // Text updates
+      document.getElementById('navBrand').textContent = gn;
+      document.getElementById('heroTitle').innerHTML = gn.split(' ').length > 1
+        ? gn.split(' ')[0] + '<br><span class="gradient-text">' + gn.split(' ').slice(1).join(' ') + '</span> GYM'
+        : gn + '<br><span class="gradient-text">GYM</span>';
+      document.getElementById('heroTagline').textContent = ht;
+      document.getElementById('heroCta').textContent = ct;
+      document.getElementById('aboutText').textContent = at;
+      document.getElementById('footerBrand').textContent = gn;
+      document.getElementById('footerText').textContent = ft;
+
+      // Colors
+      document.body.style.backgroundColor = bg;
+      document.body.style.color = tc;
+      document.querySelectorAll('.glow-border').forEach(el => {
+        el.style.borderColor = ac + '4d';
+      });
+      document.querySelectorAll('.btn-fire').forEach(el => {
+        el.style.background = `linear-gradient(135deg, ${ac}, ${sa})`;
+      });
+      document.querySelectorAll('.btn-outline').forEach(el => {
+        el.style.borderColor = ac;
+        el.style.color = ac;
+      });
+
+      // Font
+      const fontStack = `${ff}, Outfit, sans-serif`;
+      document.body.style.fontFamily = fontStack;
+      document.querySelectorAll('.font-display').forEach(el => {
+        el.style.fontFamily = `Bebas Neue, ${ff}, sans-serif`;
+      });
+
+      // Font size
+      document.body.style.fontSize = fs + 'px';
+    },
+    mapToCapabilities: (config) => ({
+      recolorables: [
+        { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+        { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+        { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+        { get: () => config.accent_color || defaultConfig.accent_color, set: (v) => { config.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); } },
+        { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } }
+      ],
+      borderables: [],
+      fontEditable: {
+        get: () => config.font_family || defaultConfig.font_family,
+        set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+      },
+      fontSizeable: {
+        get: () => config.font_size || defaultConfig.font_size,
+        set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+      }
+    }),
+    mapToEditPanelValues: (config) => new Map([
+      ['gym_name', config.gym_name || defaultConfig.gym_name],
+      ['hero_tagline', config.hero_tagline || defaultConfig.hero_tagline],
+      ['about_text', config.about_text || defaultConfig.about_text],
+      ['cta_button_text', config.cta_button_text || defaultConfig.cta_button_text],
+      ['footer_text', config.footer_text || defaultConfig.footer_text]
+    ])
+  });
+}
+
+// ============ DATA SDK ============
+const dataHandler = {
+  onDataChanged(data) {
+    allRecords = data;
+    recordCount = data.length;
+    // If dashboard is open, update it
+    if (currentUser && document.getElementById('dashboardModal').classList.contains('show')) {
+      renderDashboard();
+    }
+  }
+};
+
+(async () => {
+  if (window.dataSdk) {
+    const res = await window.dataSdk.init(dataHandler);
+    if (!res.isOk) {
+      console.error('Data SDK init failed');
+    }
+  }
+})();
+
+// ============ TOAST ============
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// ============ MODAL ============
+function openModal(id) {
+  const m = document.getElementById(id);
+  m.classList.add('show');
+  setTimeout(() => lucide.createIcons(), 50);
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+// ============ MOBILE MENU ============
+document.getElementById('hamburgerBtn').addEventListener('click', () => {
+  document.getElementById('hamburgerBtn').classList.toggle('active');
+  document.getElementById('mobileMenu').classList.toggle('open');
+});
+function closeMobile() {
+  document.getElementById('hamburgerBtn').classList.remove('active');
+  document.getElementById('mobileMenu').classList.remove('open');
+}
+
+// ============ PLAN SELECT ============
+function selectPlan(plan) {
+  document.getElementById('regPlan').value = plan;
+  openModal('registerModal');
+}
+
+// ============ CONTACT FORM ============
+document.getElementById('contactForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (recordCount >= 999) { showToast('Storage limit reached. Please try later.', 'error'); return; }
+  const btn = document.getElementById('contactSubmitBtn');
+  const btnText = document.getElementById('contactBtnText');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner-sm"></span>';
+
+  const data = {
+    type: 'contact',
+    name: document.getElementById('contactName').value,
+    email: document.getElementById('contactEmail').value,
+    phone: document.getElementById('contactPhone').value || '',
+    message: document.getElementById('contactMsg').value,
+    password: '',
+    plan: '',
+    created_at: new Date().toISOString(),
+    status: 'new'
+  };
+
+  const res = await window.dataSdk.create(data);
+  btn.disabled = false;
+  btnText.textContent = 'SEND MESSAGE';
+  if (res.isOk) {
+    showToast('Message sent! We\'ll be in touch soon.', 'success');
+    e.target.reset();
+  } else {
+    showToast('Failed to send. Please try again.', 'error');
+  }
+});
+
+// ============ REGISTER FORM ============
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (recordCount >= 999) { showToast('Registration limit reached.', 'error'); return; }
+  const btn = document.getElementById('regBtn');
+  const btnText = document.getElementById('regBtnText');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner-sm"></span>';
+
+  const name = document.getElementById('regName').value;
+  const email = document.getElementById('regEmail').value;
+
+  // Check if email already registered
+  const existing = allRecords.find(r => r.type === 'member' && r.email === email);
+  if (existing) {
+    btn.disabled = false;
+    btnText.textContent = 'CREATE ACCOUNT';
+    showToast('Email already registered. Please login instead.', 'error');
+    return;
+  }
+
+  const data = {
+    type: 'member',
+    name: name,
+    email: email,
+    phone: document.getElementById('regPhone').value,
+    message: '',
+    password: '',
+    plan: document.getElementById('regPlan').value,
+    created_at: new Date().toISOString(),
+    status: 'active'
+  };
+
+  const res = await window.dataSdk.create(data);
+  btn.disabled = false;
+  btnText.textContent = 'CREATE ACCOUNT';
+  if (res.isOk) {
+    showToast('Welcome to Iron Forge! 🔥', 'success');
+    currentUser = { name, email };
+    closeModal('registerModal');
+    e.target.reset();
+    setTimeout(() => {
+      renderDashboard();
+      openModal('dashboardModal');
+    }, 400);
+  } else {
+    showToast('Registration failed. Please try again.', 'error');
+  }
+});
+
+// ============ LOGIN FORM ============
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  const btnText = document.getElementById('loginBtnText');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner-sm"></span>';
+
+  const email = document.getElementById('loginEmail').value;
+  const name = document.getElementById('loginName').value;
+
+  const member = allRecords.find(r => r.type === 'member' && r.email === email);
+  btn.disabled = false;
+  btnText.textContent = 'LOGIN';
+
+  if (member) {
+    currentUser = { name: member.name, email: member.email, plan: member.plan, joined: member.created_at };
+    showToast('Welcome back, ' + member.name + '! 🔥', 'success');
+    closeModal('loginModal');
+    e.target.reset();
+    setTimeout(() => {
+      renderDashboard();
+      openModal('dashboardModal');
+    }, 400);
+  } else {
+    showToast('No account found. Please register first.', 'error');
+  }
+});
+
+// ============ DASHBOARD ============
+function renderDashboard() {
+  if (!currentUser) return;
+  const member = allRecords.find(r => r.type === 'member' && r.email === currentUser.email);
+  const dc = document.getElementById('dashboardContent');
+  const joinDate = member && member.created_at ? new Date(member.created_at).toLocaleDateString() : 'Today';
+  dc.innerHTML = `
+    <div class="text-center mb-6">
+      <div class="w-16 h-16 rounded-full bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center mx-auto mb-3 text-2xl font-bold">${(currentUser.name || 'M')[0].toUpperCase()}</div>
+      <h4 class="font-display text-xl">${currentUser.name || 'Member'}</h4>
+      <p class="text-gray-500 text-sm">${currentUser.email}</p>
+    </div>
+    <div class="grid grid-cols-2 gap-3 mb-6">
+      <div class="bg-white/5 rounded-xl p-4 text-center">
+        <p class="text-orange-500 font-display text-lg">${member ? member.plan || 'Silver' : 'Silver'}</p>
+        <p class="text-xs text-gray-500">Current Plan</p>
+      </div>
+      <div class="bg-white/5 rounded-xl p-4 text-center">
+        <p class="text-orange-500 font-display text-lg">${joinDate}</p>
+        <p class="text-xs text-gray-500">Member Since</p>
+      </div>
+    </div>
+    <div class="bg-white/5 rounded-xl p-4 mb-4">
+      <h5 class="font-display text-sm mb-3">साप्ताहिक शेड्यूल</h5>
+      <div class="space-y-2 text-sm">
+        <div class="flex justify-between"><span class="text-gray-400">सोमवार</span><span class="text-orange-500">स्ट्रेंथ · 5:30AM</span></div>
+        <div class="flex justify-between"><span class="text-gray-400">बुधवार</span><span class="text-orange-500">HIIT · 6:00AM</span></div>
+        <div class="flex justify-between"><span class="text-gray-400">शुक्रवार</span><span class="text-orange-500">योग · 7:00AM</span></div>
+      </div>
+    </div>
+    <button class="btn-outline w-full text-sm" onclick="currentUser=null;closeModal('dashboardModal');showToast('Logged out successfully','info')">LOGOUT</button>
+  `;
+}
+
+// ============ CHATBOT ============
+const chatResponses = {
+  'hello': 'Hello! 🔥 Welcome to Iron Forge. How can I help you today?',
+  'hi': 'Hey! Ready to start your fitness journey? Ask me about our programs, pricing, hours, or trainers!',
+  'hours': 'We\'re open Monday-Friday: 5AM - 10PM and Saturday-Sunday: 6AM - 9PM. Gold members get 24/7 access! ⏰',
+  'price': 'We have 3 plans: Bronze (₹999/month), Silver (₹1,999/month - most popular!), and Gold (₹3,499/month with 24/7 access). 💪',
+  'pricing': 'We have 3 plans: Bronze (₹999/month), Silver (₹1,999/month - most popular!), and Gold (₹3,499/month with 24/7 access). 💪',
+  'plan': 'We have 3 plans: Bronze (₹999/month), Silver (₹1,999/month - most popular!), and Gold (₹3,499/month with 24/7 access). 💪',
+  'program': 'We offer Strength Training, HIIT Circuits, Personal Coaching, Yoga, Martial Arts, and Spin Classes. Check our Programs section! 🏋️',
+  'class': 'We have group classes including HIIT, Yoga, Spin, and Martial Arts. Silver and Gold members get full access!',
+  'trainer': 'Our team includes Raj Kumar (Strength), Priya Sharma (HIIT), Vikram Patel (Yoga), and Anjali Khan (Boxing). All certified! 💪',
+  'join': 'Awesome! Click the "Join Now" button at the top, or scroll to Pricing to select your plan. Let\'s build your future! 🔥',
+  'register': 'Click the "Join Now" button to create your account. It takes just 30 seconds!',
+  'location': 'We\'re located in Bandra, Mumbai. Visit us anytime during our open hours! 📍',
+  'address': 'Plot 456, Fitness Lane, Sector 5, Bandra, Mumbai - 400050. Visit us anytime! 📍',
+  'contact': 'You can reach us at +91-98765 43210 or hello@ironforge.in. Or use the contact form on this page! 📧',
+  'phone': 'Our phone number is +91-98765 43210. Call us anytime during business hours!',
+  'email': 'Email us at hello@ironforge.in. We usually respond within 24 hours!',
+  'cancel': 'To cancel or change your plan, contact us at hello@ironforge.in or call +91-98765 43210.',
+  'trial': 'Yes! We offer a free 3-day trial for new members. Just come in with your ID and we\'ll set you up! 🎉',
+  'free': 'Yes! We offer a free 3-day trial for new members.',
+  'parking': 'We have a large free parking lot right next to the gym. Easy access!',
+  'thank': 'You\'re welcome! Stay strong and keep forging! 🔥💪',
+  'thanks': 'You\'re welcome! Stay strong and keep forging! 🔥💪',
+  'bye': 'See you at the Forge! Stay strong! 💪🔥',
+  'help': 'I can help with: hours, pricing, programs, trainers, location, contact info, membership, and more. Just ask!',
+};
+
+function getBotReply(msg) {
+  const lower = msg.toLowerCase().trim();
+  for (const key in chatResponses) {
+    if (lower.includes(key)) return chatResponses[key];
+  }
+  return "Great question! For specific inquiries, feel free to use our contact form or call us at +1 (555) 123-4567. I can help with hours, pricing, programs, trainers, and more! 💪";
+}
+
+function addChatMsg(text, isBot) {
+  const mc = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'flex ' + (isBot ? 'justify-start' : 'justify-end');
+  div.innerHTML = `<div class="max-w-[80%] rounded-xl px-4 py-2 text-sm ${isBot ? 'bg-white/10 text-gray-200' : 'bg-gradient-to-r from-orange-500 to-red-600 text-white'}">${text}</div>`;
+  mc.appendChild(div);
+  mc.scrollTop = mc.scrollHeight;
+}
+
+function toggleChat() {
+  chatOpen = !chatOpen;
+  const panel = document.getElementById('chatPanel');
+  if (chatOpen) {
+    panel.classList.add('open');
+    if (document.getElementById('chatMessages').children.length === 0) {
+      setTimeout(() => addChatMsg('Hey! 🔥 Welcome to Iron Forge. How can I help you today?', true), 300);
+    }
+  } else {
+    panel.classList.remove('open');
+  }
+}
+
+document.getElementById('chatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+  addChatMsg(msg, false);
+  input.value = '';
+  // Bot typing delay
+  setTimeout(() => addChatMsg(getBotReply(msg), true), 600);
+});
+
+// ============ SCROLL ANIMATIONS ============
+function initScrollAnimations() {
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('active');
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+  document.querySelectorAll('.reveal, .reveal-left, .reveal-right, .reveal-scale').forEach(el => observer.observe(el));
+}
+
+// ============ COUNTER ANIMATION ============
+function animateCounters() {
+  const counters = document.querySelectorAll('.counter');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting && !entry.target.dataset.animated) {
+        entry.target.dataset.animated = 'true';
+        const target = parseInt(entry.target.dataset.target);
+        let current = 0;
+        const step = Math.max(1, Math.floor(target / 60));
+        const interval = setInterval(() => {
+          current += step;
+          if (current >= target) { current = target; clearInterval(interval); }
+          entry.target.textContent = current >= 1000 ? (current / 1000).toFixed(0) + 'K+' : current + '+';
+        }, 30);
+      }
+    });
+  }, { threshold: 0.5 });
+  counters.forEach(c => observer.observe(c));
+}
+
+// ============ SMOOTH SCROLL ============
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+// ============ NAV SCROLL EFFECT ============
+let lastScroll = 0;
+window.addEventListener('scroll', () => {
+  const nav = document.getElementById('mainNav');
+  const currentScroll = window.scrollY || document.documentElement.scrollTop;
+  if (currentScroll > 50) {
+    nav.style.background = 'rgba(10,10,10,0.95)';
+  } else {
+    nav.style.background = 'rgba(10,10,10,0.85)';
+  }
+  lastScroll = currentScroll;
+});
+
+// ============ LOADER ============
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('pageLoader').classList.add('hide');
+  }, 1500);
+});
+
+// ============ INIT ============
+lucide.createIcons();
+initScrollAnimations();
+animateCounters();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9de6112c609579ef',t:'MTc3Mzg1NjA5NC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
